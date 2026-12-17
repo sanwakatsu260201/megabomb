@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ボムフェスタ</title>
-<meta name="claude:search" content="スマホで遊べるオリジナルの落ち物パズルゲーム。導火線に火がついたカラフルな爆弾を2つ組で落とし、同じ色を3つ・4つ・5つつなげると大爆発して消え、連鎖で得点が伸びる。黒いメガボムは周りをまとめて吹き飛ばし誘爆する。夜の背景に工事用のしま模様の枠、火の玉や煙、火花が飛ぶ派手な演出。CPU対戦と友だちとのネット対戦つき。">
+<meta name="claude:search" content="スマホで遊べるオリジナルの落ち物パズルゲーム。導火線に火がついたカラフルな爆弾を2つ組で落とし、同じ色を3つ・4つ・5つつなげると大爆発して消え、連鎖で得点が伸びる。黒いメガボムは周りをまとめて吹き飛ばし誘爆する。メガボムが大量に降るメガボム祭りモードもある。夜の背景に工事用のしま模様の枠、火の玉や煙、火花が飛ぶ派手な演出。CPU対戦と友だちとのネット対戦つき。">
 <meta name="theme-color" content="#1b1530">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
@@ -40,6 +40,7 @@ h1{margin:0;font-size:clamp(24px,6.5vw,34px);line-height:1.05;font-weight:800;co
 .val.s{font-size:15px}
 #nx,#op{display:block;margin:4px auto 0}
 #op{background:#221a38;border-radius:6px;border:1px solid #4a3d70}
+#rl{white-space:pre-line}
 #opl{font-size:12px;white-space:nowrap}
 #opw{font-size:13px;font-weight:800;color:#c9bfe0;min-height:20px}
 body:not(.vs) .vsonly,body.vs .soloonly{display:none}
@@ -47,6 +48,7 @@ body:not(.vs) .vsonly,body.vs .soloonly{display:none}
 #pop.go{animation:pop .9s ease-out}
 @keyframes pop{0%{opacity:0;transform:scale(.3) rotate(-12deg)}18%{opacity:1;transform:scale(1.35) rotate(4deg)}30%{transform:scale(.95) rotate(-2deg)}42%{transform:scale(1.08) rotate(0)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-40px) scale(1.1)}}
 #ov{position:absolute;inset:6px;border-radius:12px;background:#1b1530f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px;overflow-y:auto}
+#ov{justify-content:flex-start!important}#ov>:first-child{margin-top:auto}#ov>:last-child{margin-bottom:auto}
 #ov[hidden]{display:none}
 #ov h2{margin:0;font-size:26px;line-height:1.1;color:var(--g4)}
 #ov p{margin:0;font-size:14px;color:var(--sub)}
@@ -58,7 +60,7 @@ body:not(.vs) .vsonly,body.vs .soloonly{display:none}
 .b1:active,.b2:active,.bl:active{transform:translateY(3px);box-shadow:none}
 .b1:disabled{opacity:.7}
 .seg{display:flex;gap:6px;width:100%;max-width:220px}
-.seg button{flex:1;min-height:44px;border-radius:12px;border:2px solid var(--g4);background:#2a2240;color:var(--g4);font-weight:800;font-size:15px}
+.seg button{flex:1;min-height:44px;border-radius:12px;border:2px solid var(--g4);background:#2a2240;color:var(--g4);font-weight:800;font-size:14px;white-space:nowrap;padding:0 4px}
 .seg button[aria-pressed=true]{background:var(--g3);color:#fff}
 #code{font:inherit;font-size:28px;font-weight:800;text-align:center;letter-spacing:.15em;width:100%;max-width:200px;min-height:52px;border-radius:12px;border:2px solid var(--g3);background:#fff;color:var(--ink)}
 #url{font:inherit;font-size:13px;width:100%;max-width:240px;min-height:36px;border-radius:8px;border:1px solid #9bdcb2;background:#fff;color:var(--ink);padding:0 6px}
@@ -113,13 +115,13 @@ let parts=[],shake=0,flash=0;const RM=matchMedia('(prefers-reduced-motion: reduc
 let S,cs=30,last=0,sendT=0,P=null,CPU=null,lv=1,gid=0;
 let mode='solo',isHost=false,rng=Math.random,again={me:false,op:false},OP=null,roomCode='';
 const okN=n=>[3,4,5].includes(n)?n:4;
-let need=okN(ls('bombfesta-need',4));
+let need=okN(ls('bombfesta-need',4)),mega=ls('bombfesta-mega',0)?1:0,curMR=.07;const MR=[.07,.35];
 
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const rnd=()=>Math.floor(rng()*4);
-const pair=()=>{const p=[rnd(),rnd()];if(rng()<.07)p[rng()<.5?0:1]=M;return p};
-const bestKey=()=>'bombfesta-best'+(need===4?'':'-'+need);
-const fresh=(ph,nd)=>({g:Array.from({length:R},()=>Array(C).fill(-1)),p:null,n:[pair(),pair()],sc:0,ch:0,mc:0,cnt:0,ph,fl:[],ex:[],mg:[],atk:0,pend:0,acc:0,pt:0,plan:null,at:0,need:nd||need,best:ls(bestKey(),0)});
+const pair=()=>{const p=[rnd(),rnd()];if(rng()<curMR)p[rng()<.5?0:1]=M;return p};
+const bestKey=()=>'bombfesta-best'+(need===4?'':'-'+need)+(curMR>.1?'-f':'');
+const fresh=(ph,nd)=>({g:Array.from({length:R},()=>Array(C).fill(-1)),p:null,n:[pair(),pair()],sc:0,ch:0,mc:0,cnt:0,ph,fl:[],ex:[],mg:[],atk:0,pend:0,acc:0,pt:0,plan:null,at:0,need:nd||need,fever:curMR>.1,best:ls(bestKey(),0)});
 
 /* ---- sound ---- */
 let AC=null,sfxG,bgmG,bgmOn=false,step=0,nextT=0,btimer=null;
@@ -346,9 +348,9 @@ function lose(){
 function win(){if(S.ph==='over')return;S.ph='over';S.p=null;bgmStop();sfx('win');result(true)}
 function result(w){again={me:false,op:again.op};screen(w?'win':'lose')}
 function showPop(t){if(S&&S.cpu)return;pop.textContent=t;pop.classList.remove('go');void pop.offsetWidth;pop.classList.add('go')}
-function beginSolo(){ac();mode='solo';document.body.classList.remove('vs');rng=Math.random;S=fresh('fall');ov.hidden=true;spawn();bgmStart()}
-function beginVs(seed,nd){
-  rng=mulberry(seed);S=fresh('wait',okN(nd));OP=null;again={me:false,op:false};ov.hidden=true;
+function beginSolo(){ac();mode='solo';document.body.classList.remove('vs');rng=Math.random;curMR=MR[mega];S=fresh('fall');ov.hidden=true;spawn();bgmStart()}
+function beginVs(seed,nd,mr){
+  curMR=MR[mr?1:0];rng=mulberry(seed);S=fresh('wait',okN(nd));OP=null;again={me:false,op:false};ov.hidden=true;
   let i=3;showPop('3');sfx('cnt');
   const tick=()=>{i--;if(S.ph!=='wait')return;if(i>0){showPop(String(i));sfx('cnt');setTimeout(tick,800)}else{showPop('スタート！');sfx('go');spawn();bgmStart()}};
   setTimeout(tick,800);
@@ -406,7 +408,7 @@ function ai(dt){
 function beginCpu(l){
   ac();hangup();lv=l;mode='cpu';document.body.classList.add('vs');$('opl').textContent='CPU '+LV[l].name;
   const seed=Math.floor(Math.random()*2**31),id=++gid;
-  rng=mulberry(seed);CPU=fresh('wait');CPU.cpu=true;CPU.rng=rng;
+  curMR=MR[mega];rng=mulberry(seed);CPU=fresh('wait');CPU.cpu=true;CPU.rng=rng;
   rng=mulberry(seed);S=P=fresh('wait');P.rng=rng;OP=null;ov.hidden=true;
   let i=3;showPop('3');sfx('cnt');
   const tk=()=>{i--;if(id!==gid||S!==P||P.ph!=='wait')return;
@@ -475,9 +477,9 @@ function join(code){
     setTimeout(()=>{if(!partner&&cli&&!isHost){hangup();screen('join','その部屋が見つかりません。部屋をつくった人の画面がひらいているか確かめてください')}},7000);
   });
 }
-function startRound(){const seed=Math.floor(Math.random()*2**31);send({t:'start',seed,need});beginVs(seed,need)}
+function startRound(){const seed=Math.floor(Math.random()*2**31);send({t:'start',seed,need,mr:mega});beginVs(seed,need,mega)}
 function onMsg(m){
-  if(m.t==='start'&&!isHost)beginVs(m.seed|0,m.need|0);
+  if(m.t==='start'&&!isHost)beginVs(m.seed|0,m.need|0,m.mr?1:0);
   else if(m.t==='g'&&S.ph!=='over'&&S.ph!=='title'){S.pend+=Math.max(0,m.n|0);sfx('warn')}
   else if(m.t==='b'&&Array.isArray(m.g))OP=m;
   else if(m.t==='lose')win();
@@ -489,7 +491,7 @@ const inviteUrl=()=>location.origin+location.pathname+'#'+roomCode;
 /* ---- screens ---- */
 function screen(k,msg){
   ov.hidden=false;
-  const seg='<p>消える数</p><div class="seg">'+[3,4,5].map(n=>'<button data-k="n'+n+'" aria-pressed="'+(need===n)+'">'+n+'つ</button>').join('')+'</div>';
+  const seg='<p>消える数</p><div class="seg">'+[3,4,5].map(n=>'<button data-k="n'+n+'" aria-pressed="'+(need===n)+'">'+n+'つ</button>').join('')+'</div><p>メガボム</p><div class="seg"><button data-k="m0" aria-pressed="'+(mega===0)+'">ふつう</button><button data-k="m1" aria-pressed="'+(mega===1)+'">メガボム祭り</button></div>';
   const T={
     title:'<h2>ボムフェスタ</h2>'+seg+'<button class="b1" data-k="solo">ひとりで遊ぶ</button><button class="b1" data-k="cpu">CPUと対戦</button><button class="b1" data-k="host">部屋をつくる</button><button class="b2" data-k="join">部屋に入る</button><p>黒いメガボムは、となりで爆発が起きると<br>まわり3×3をまとめて吹き飛ばす！</p><p>左右スワイプ：移動　タップ：回転<br>下にスワイプ：落とす</p>',
     over:'<h2>ゲームオーバー</h2><p id="m1"></p><button class="b1" data-k="solo">もう一回</button><button class="b2" data-k="title">メニューへ</button>',
@@ -505,12 +507,12 @@ function screen(k,msg){
   const m1=$('m1');
   if(k==='over'||k==='win'||k==='lose')m1.textContent='スコア '+S.sc.toLocaleString()+'　最大 '+S.mc+'連鎖';
   if(k==='wait-host'){
-    m1.textContent=roomCode;$('m2').textContent='ルール：'+need+'つで消える。この番号かリンクを友だちに送ってください';
+    m1.textContent=roomCode;$('m2').textContent='ルール：'+need+'つで消える'+(mega?'・メガボム祭り':'')+'。この番号かリンクを友だちに送ってください';
     const u=inviteUrl();$('url').value=u;
     $('line').href='https://line.me/R/share?text='+encodeURIComponent('ボムフェスタで対戦しよう！\n'+u);
   }
   if(k==='err')m1.textContent=msg||'';
-  if(k==='cpu')m1.textContent='強さを選んでください（'+need+'つ消し）';
+  if(k==='cpu')m1.textContent='強さを選んでください（'+need+'つ消し'+(mega?'・メガボム祭り':'')+'）';
   if(k==='join'){if(msg)m1.textContent=msg;$('code').value=roomCode}
 }
 ov.addEventListener('click',e=>{
@@ -522,6 +524,7 @@ ov.addEventListener('click',e=>{
   else if(k==='join'){roomCode='';screen('join')}
   else if(k==='go')join($('code').value.trim());
   else if(k==='title')toTitle();
+  else if(k==='m0'||k==='m1'){mega=k==='m1'?1:0;lset('bombfesta-mega',mega);curMR=MR[mega];S=fresh('title');screen('title')}
   else if(/^n[345]$/.test(k)){need=+k[1];lset('bombfesta-need',need);S=fresh('title');screen('title')}
   else if(k==='copy'){
     const u=inviteUrl(),inp=$('url');
@@ -590,7 +593,7 @@ function draw(){
     candy(nc,ns*1.15,ns*.6,ns*.6,S.n[1][1],.8);candy(nc,ns*1.15,ns*1.2,ns*.6,S.n[1][0],.8)}
   const w=$('warn');if(S.pend>0){w.hidden=false;w.textContent='じゃまだま '+S.pend}else w.hidden=true;
   $('sc').textContent=S.sc.toLocaleString();$('bs').textContent=Math.max(S.best,S.sc).toLocaleString();$('mc').textContent=S.mc;
-  $('rl').textContent=S.need+'つ消し';
+  $('rl').textContent=S.need+'つ消し'+(S.fever?'\nメガ祭り':'');
   if(mode==='vs'||mode==='cpu'){
     const o=12;oc.clearRect(0,0,o*C,o*(R-1));
     if(OP){

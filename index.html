@@ -33,6 +33,10 @@ h1{margin:0;font-size:clamp(24px,6.5vw,34px);line-height:1.05;font-weight:800;co
 #bd{display:block;border-radius:10px;background:#221a38}
 #warn{position:absolute;left:6px;right:6px;top:6px;text-align:center;font-size:14px;font-weight:800;color:#fff;background:#5d6b73e6;border-radius:12px 12px 0 0;padding:2px 0;pointer-events:none}
 #warn[hidden]{display:none}
+#bonus{position:absolute;left:6px;right:6px;bottom:6px;text-align:center;font-size:14px;font-weight:800;color:#fff;background:linear-gradient(90deg,#ff4f8b,#ffb020,#2fd170,#2db4ff);border-radius:0 0 12px 12px;padding:3px 0;pointer-events:none;text-shadow:0 1px 2px #0006}
+#bonus[hidden]{display:none}
+#code{color:#1b1530!important;background:#fff!important}#code::placeholder{color:#c9c2d6}
+#m2{white-space:pre-line}
 #side{display:flex;flex-direction:column;gap:8px;width:84px;align-self:flex-start;margin-top:4px}
 .box{background:#2a2240e6;border:2px solid #4a3d70;border-radius:14px;padding:6px;text-align:center;box-shadow:0 3px 0 #000}
 .lab{font-size:13px;color:var(--sub);font-weight:800}
@@ -49,6 +53,7 @@ body:not(.vs) .vsonly,body.vs .soloonly{display:none}
 @keyframes pop{0%{opacity:0;transform:scale(.3) rotate(-12deg)}18%{opacity:1;transform:scale(1.35) rotate(4deg)}30%{transform:scale(.95) rotate(-2deg)}42%{transform:scale(1.08) rotate(0)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-40px) scale(1.1)}}
 #ov{position:absolute;inset:6px;border-radius:12px;background:#1b1530f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px;overflow-y:auto}
 #ov{justify-content:flex-start!important}#ov>:first-child{margin-top:auto}#ov>:last-child{margin-bottom:auto}
+#ov .tips p{font-size:13px;line-height:1.5;white-space:nowrap}
 #ov[hidden]{display:none}
 #ov h2{margin:0;font-size:26px;line-height:1.1;color:var(--g4)}
 #ov p{margin:0;font-size:14px;color:var(--sub)}
@@ -68,7 +73,7 @@ body:not(.vs) .vsonly,body.vs .soloonly{display:none}
 <div id="wrap">
   <div id="frame">
     <canvas id="bd"></canvas>
-    <div id="warn" hidden></div>
+    <div id="warn" hidden></div><div id="bonus" hidden></div>
     <div id="pop"></div>
     <div id="ov"></div>
   </div>
@@ -121,7 +126,9 @@ const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+M
 const rnd=()=>Math.floor(rng()*4);
 const pair=()=>{const p=[rnd(),rnd()];if(rng()<curMR)p[rng()<.5?0:1]=M;return p};
 const bestKey=()=>'bombfesta-best'+(need===4?'':'-'+need)+(curMR>.1?'-f':'');
-const fresh=(ph,nd)=>({g:Array.from({length:R},()=>Array(C).fill(-1)),p:null,n:[pair(),pair()],sc:0,ch:0,mc:0,cnt:0,ph,fl:[],ex:[],mg:[],atk:0,pend:0,acc:0,pt:0,plan:null,at:0,need:nd||need,fever:curMR>.1,best:ls(bestKey(),0)});
+const spdLv=b=>1+Math.floor((b.lvT||0)/20000),spd=b=>Math.max(100,Math.round(760*Math.pow(.88,spdLv(b)-1)));
+let lastRes='',opKO=false;
+const fresh=(ph,nd)=>({g:Array.from({length:R},()=>Array(C).fill(-1)),p:null,n:[pair(),pair()],sc:0,ch:0,mc:0,cnt:0,ph,fl:[],ex:[],mg:[],atk:0,pend:0,acc:0,pt:0,lvT:0,bonus:0,ko:false,plan:null,at:0,need:nd||need,fever:curMR>.1,best:ls(bestKey(),0)});
 
 /* ---- sound ---- */
 let AC=null,sfxG,bgmG,bgmOn=false,step=0,nextT=0,btimer=null;
@@ -222,7 +229,7 @@ function gravG(g){
 function groupsG(g,need){
   const seen=Array.from({length:R},()=>Array(C).fill(false)),out=[];
   for(let y=1;y<R;y++)for(let x=0;x<C;x++){
-    const c=g[y][x];if(c<0||c===G||c===M||seen[y][x])continue;
+    const c=g[y][x];if(c<0||c===G||seen[y][x])continue;
     const st=[[x,y]],grp=[];seen[y][x]=true;
     while(st.length){const [cx,cy]=st.pop();grp.push([cx,cy]);
       for(const [dx,dy] of D){const ax=cx+dx,ay=cy+dy;
@@ -259,10 +266,11 @@ function burst(){
     for(const [dx,dy] of D){const ax=x+dx,ay=y+dy,key=ax+','+ay;
       if(ax>=0&&ax<C&&ay>=1&&ay<R&&S.g[ay][ax]===G&&!seen.has(key)){seen.add(key);boom(ax,ay,G,.5)}}}
   for(const [x,y] of S.ex)if(S.g[y][x]!==M)boom(x,y,S.g[y][x],.6);
-  for(const [x,y] of S.mg)boom(x,y,M,2.4);
-  if(S.mg.length){const [x,y]=S.mg[0];parts.push({t:'txt',x:x*cs+cs/2,y:(y-1)*cs+cs*.1,s:'ドカーン！',big:1,ch:9,l:0,L:1200})}
+  for(const [x,y,r] of S.mg)boom(x,y,M,r===2?3.6:2.4);
+  const giga=S.mg.some(m=>m[2]===2);
+  if(S.mg.length){const [x,y]=S.mg.find(m=>m[2]===2)||S.mg[0];parts.push({t:'txt',x:x*cs+cs/2,y:(y-1)*cs+cs*.1,s:giga?'ギガドカーン！':'ドカーン！',big:1,ch:9,l:0,L:1400})}
   if(parts.length>1100)parts.splice(0,parts.length-1100);
-  if(!RM){shake=Math.min(32,6+ch*4+S.mg.length*10);flash=Math.min(.85,.3+ch*.1+S.mg.length*.2)}
+  if(!RM){shake=Math.min(giga?44:32,6+ch*4+S.mg.length*10+(giga?20:0));flash=Math.min(giga?.95:.85,.3+ch*.1+S.mg.length*.2+(giga?.4:0))}
 }
 function stepParts(dt){
   const s=dt/1000,g=cs/30;
@@ -299,23 +307,25 @@ function drawParts(){
 }
 function blast(g,fl){
   const key=(x,y)=>x+','+y,inF=new Set(fl.map(([x,y])=>key(x,y))),ex=new Map(),megas=[],done=new Set(),q=[];
-  for(const [x,y] of fl)for(const [dx,dy] of D){const ax=x+dx,ay=y+dy;if(ax>=0&&ax<C&&ay>=1&&ay<R&&g[ay][ax]===M&&!done.has(key(ax,ay))){done.add(key(ax,ay));q.push([ax,ay])}}
-  while(q.length){const [mx,my]=q.shift();megas.push([mx,my]);
-    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const ax=mx+dx,ay=my+dy;if(ax<0||ax>=C||ay<1||ay>=R||g[ay][ax]<0)continue;const k=key(ax,ay);
-      if(g[ay][ax]===M&&!done.has(k)){done.add(k);q.push([ax,ay])}
+  for(const [x,y] of fl)if(g[y][x]===M){done.add(key(x,y));q.push([x,y,2])}
+  for(const [x,y] of fl)for(const [dx,dy] of D){const ax=x+dx,ay=y+dy;if(ax>=0&&ax<C&&ay>=1&&ay<R&&g[ay][ax]===M&&!done.has(key(ax,ay))){done.add(key(ax,ay));q.push([ax,ay,1])}}
+  while(q.length){const [mx,my,r]=q.shift();megas.push([mx,my,r]);
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const ax=mx+dx,ay=my+dy;if(ax<0||ax>=C||ay<1||ay>=R||g[ay][ax]<0)continue;const k=key(ax,ay);
+      if(g[ay][ax]===M&&!done.has(k)){done.add(k);q.push([ax,ay,1])}
       if(!inF.has(k))ex.set(k,[ax,ay])}}
   return {ex:[...ex.values()],megas};
 }
 function clearNow(){
   S.ex=S.ex||[];S.mg=S.mg||[];
-  if(!S.cpu){burst();if(S.mg.length)sfx('mega')}
+  if(!S.cpu){burst();if(S.mg.length){sfx('mega');if(S.mg.some(m=>m[2]===2))setTimeout(()=>sfx('mega'),240)}}
   const n=S.fl.length+S.ex.length;
   for(const [x,y] of S.ex)S.g[y][x]=-1;
   for(const [x,y] of S.fl){
     S.g[y][x]=-1;
     for(const [dx,dy] of D){const ax=x+dx,ay=y+dy;if(ax>=0&&ax<C&&ay>=1&&ay<R&&S.g[ay][ax]===G)S.g[ay][ax]=-1}
   }
-  const gain=n*10*CB[Math.min(S.ch,CB.length)-1]+S.mg.length*300;
+  const gain=(n*10*CB[Math.min(S.ch,CB.length)-1]+S.mg.reduce((a,m)=>a+(m[2]===2?1000:300),0))*(S.bonus>0?2:1);
+  S.lvT=Math.max(0,S.lvT-n*350);
   S.sc+=gain;S.cnt+=n;S.mc=Math.max(S.mc,S.ch);
   if(!S.cpu&&S.fl.length){let mx=0,my=0;for(const [x,y] of S.fl){mx+=x;my+=y}mx=mx/S.fl.length*cs+cs/2;my=(my/S.fl.length-1)*cs+cs/2;parts.push({t:'txt',x:mx,y:my,s:'+'+gain.toLocaleString(),ch:S.ch,l:0,L:1000})}
   if(mode==='vs'||mode==='cpu'){
@@ -326,7 +336,7 @@ function clearNow(){
       else{const t=S.cpu?P:CPU;if(t){t.pend+=k;if(S.cpu&&snd<2&&AC)try{SE.warn()}catch(e){}}}
     }
   }
-  S.fl=[];S.ex=[];S.mg=[];grav();resolve();
+  S.fl=[];S.ex=[];S.mg=[];grav();if(S.g.every(r=>r.every(v=>v<0)))allClear();resolve();
 }
 function dropGarbage(){
   const n=Math.min(S.pend,30);S.pend-=n;if(n>0)sfx('garb');
@@ -339,17 +349,26 @@ function dropGarbage(){
   }
 }
 function lose(){
-  if(S.cpu){S.ph='over';S.p=null;S=P;rng=P.rng||rng;win();return}
-  S.ph='over';bgmStop();sfx('lose');
+  if(S.cpu){S.ph='over';S.p=null;S.ko=true;S=P;rng=P.rng||rng;win();return}
+  S.ph='over';S.ko=true;bgmStop();sfx('lose');shake=12;
   if(mode==='vs'||mode==='cpu'){if(mode==='vs')send({t:'lose'});result(false);return}
   if(S.sc>S.best){S.best=S.sc;lset(bestKey(),S.best)}
-  screen('over');
+  showRes('over');
 }
-function win(){if(S.ph==='over')return;S.ph='over';S.p=null;bgmStop();sfx('win');result(true)}
-function result(w){again={me:false,op:again.op};screen(w?'win':'lose')}
+function win(){if(S.ph==='over')return;S.ph='over';S.p=null;if(mode==='vs')opKO=true;bgmStop();sfx('win');result(true)}
+function result(w){again={me:false,op:again.op};showRes(w?'win':'lose')}
+function showRes(k){lastRes=k;const me=S;setTimeout(()=>{if(S===me&&S.ph==='over'&&lastRes===k)screen(k)},1300)}
+function allClear(){
+  S.sc+=3000;S.bonus=15000;
+  if(mode==='vs'||mode==='cpu'){const off=Math.min(18,S.pend);S.pend-=off;const r=18-off;
+    if(r>0){if(mode==='vs')send({t:'g',n:r});else{const t=S.cpu?P:CPU;if(t)t.pend+=r}}}
+  if(S.cpu)return;
+  setTimeout(()=>showPop('全消し！'),60);sfx('win');flash=.6;shake=10;
+  for(let i=0;i<36;i++){const x=Math.random()*cs*C,y=Math.random()*cs*(R-1)*.8;parts.push({t:'k',x,y,vx:(Math.random()-.5)*60,vy:-20-Math.random()*40,r:(6+Math.random()*7)*cs/30,l:-Math.random()*400,L:900+Math.random()*500})}for(let i=0;i<4;i++)parts.push({t:'fire',x:cs*(1+i*1.3),y:cs*(3+i*2),l:-i*120,L:520,R:2.2});for(let i=0;i<50;i++){const a=Math.random()*6.283,v=(260+Math.random()*420)*cs/30;parts.push({t:'spk',x:cs*3,y:cs*5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:0,L:300+Math.random()*300})}
+}
 function showPop(t){if(S&&S.cpu)return;pop.textContent=t;pop.classList.remove('go');void pop.offsetWidth;pop.classList.add('go')}
-function beginSolo(){ac();mode='solo';document.body.classList.remove('vs');rng=Math.random;curMR=MR[mega];S=fresh('fall');ov.hidden=true;spawn();bgmStart()}
-function beginVs(seed,nd,mr){
+function beginSolo(){lastRes='';opKO=false;ac();mode='solo';document.body.classList.remove('vs');rng=Math.random;curMR=MR[mega];S=fresh('fall');ov.hidden=true;spawn();bgmStart()}
+function beginVs(seed,nd,mr){lastRes='';opKO=false;
   curMR=MR[mr?1:0];rng=mulberry(seed);S=fresh('wait',okN(nd));OP=null;again={me:false,op:false};ov.hidden=true;
   let i=3;showPop('3');sfx('cnt');
   const tick=()=>{i--;if(S.ph!=='wait')return;if(i>0){showPop(String(i));sfx('cnt');setTimeout(tick,800)}else{showPop('スタート！');sfx('go');spawn();bgmStart()}};
@@ -405,7 +424,7 @@ function ai(dt){
   if(S.p.x!==tx){const b0=S.p.x;move(Math.sign(tx-S.p.x));if(S.p.x===b0)S.plan[0]=S.p.x;return}
   if(L.hard)drop();else down();
 }
-function beginCpu(l){
+function beginCpu(l){lastRes='';opKO=false;
   ac();hangup();lv=l;mode='cpu';document.body.classList.add('vs');$('opl').textContent='CPU '+LV[l].name;
   const seed=Math.floor(Math.random()*2**31),id=++gid;
   curMR=MR[mega];rng=mulberry(seed);CPU=fresh('wait');CPU.cpu=true;CPU.rng=rng;
@@ -493,19 +512,19 @@ function screen(k,msg){
   ov.hidden=false;
   const seg='<p>消える数</p><div class="seg">'+[3,4,5].map(n=>'<button data-k="n'+n+'" aria-pressed="'+(need===n)+'">'+n+'つ</button>').join('')+'</div><p>メガボム</p><div class="seg"><button data-k="m0" aria-pressed="'+(mega===0)+'">ふつう</button><button data-k="m1" aria-pressed="'+(mega===1)+'">メガボム祭り</button></div>';
   const T={
-    title:'<h2>ボムフェスタ</h2>'+seg+'<button class="b1" data-k="solo">ひとりで遊ぶ</button><button class="b1" data-k="cpu">CPUと対戦</button><button class="b1" data-k="host">部屋をつくる</button><button class="b2" data-k="join">部屋に入る</button><p>黒いメガボムは、となりで爆発が起きると<br>まわり3×3をまとめて吹き飛ばす！</p><p>左右スワイプ：移動　タップ：回転<br>下にスワイプ：落とす</p>',
-    over:'<h2>ゲームオーバー</h2><p id="m1"></p><button class="b1" data-k="solo">もう一回</button><button class="b2" data-k="title">メニューへ</button>',
+    title:'<h2>ボムフェスタ</h2>'+seg+'<button class="b1" data-k="solo">ひとりで遊ぶ</button><button class="b1" data-k="cpu">CPUと対戦</button><button class="b1" data-k="host">部屋をつくる</button><button class="b2" data-k="join">部屋に入る</button><div class="tips"><p>メガボムは隣で爆発すると</p><p>まわり3×3を吹き飛ばす</p><p>メガボムどうしをそろえると</p><p>5×5のギガ爆発！</p></div><div class="tips"><p>左右スワイプ：移動</p><p>タップ：回転</p><p>下スワイプ：落とす</p></div>',
+    over:'<h2>ゲームオーバー</h2><p id="m2"></p><p id="m1"></p><button class="b1" data-k="solo">もう一回</button><button class="b2" data-k="board">盤面を見る</button><button class="b2" data-k="title">メニューへ</button>',
     'wait-host':'<h2>部屋をつくりました</h2><p id="m2"></p><div class="big" id="m1"></div><a class="bl" id="line" target="_blank" rel="noopener">LINEで招待する</a><button class="b2" data-k="copy">招待リンクをコピー</button><input id="url" readonly aria-label="招待リンク"><p>友だちが入ると始まります。<br>この画面のまま待ってください</p><button class="b2" data-k="title">やめる</button>',
     join:'<h2>部屋に入る</h2><p id="m1">友だちの部屋番号（6けた）</p><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"><button class="b1" data-k="go">入る</button><button class="b2" data-k="title">もどる</button>',
     connecting:'<h2>接続しています…</h2><button class="b2" data-k="title">やめる</button>',
-    win:'<h2>かち！</h2><p id="m1"></p><button class="b1" data-k="again">もう一回</button><button class="b2" data-k="title">メニューへ</button>',
-    lose:'<h2>まけ…</h2><p id="m1"></p><button class="b1" data-k="again">もう一回</button><button class="b2" data-k="title">メニューへ</button>',
+    win:'<h2>かち！</h2><p id="m2"></p><p id="m1"></p><button class="b1" data-k="again">もう一回</button><button class="b2" data-k="board">盤面を見る</button><button class="b2" data-k="title">メニューへ</button>',
+    lose:'<h2>まけ…</h2><p id="m2"></p><p id="m1"></p><button class="b1" data-k="again">もう一回</button><button class="b2" data-k="board">盤面を見る</button><button class="b2" data-k="title">メニューへ</button>',
     cpu:'<h2>CPUと対戦</h2><p id="m1"></p><button class="b1" data-k="lv0">よわい</button><button class="b1" data-k="lv1">ふつう</button><button class="b1" data-k="lv2">つよい</button><button class="b2" data-k="title">もどる</button>',
     err:'<h2>おしらせ</h2><p id="m1"></p><button class="b1" data-k="title">メニューへ</button>'
   };
   ov.innerHTML=T[k];
   const m1=$('m1');
-  if(k==='over'||k==='win'||k==='lose')m1.textContent='スコア '+S.sc.toLocaleString()+'　最大 '+S.mc+'連鎖';
+  if(k==='over'||k==='win'||k==='lose'){m1.textContent='スコア '+S.sc.toLocaleString()+'　最大 '+S.mc+'連鎖';$('m2').textContent=k==='win'?'あいてのまんなかの列が\n×の場所まで積み上がりました':'まんなかの列が\n×の場所まで積み上がりました'}
   if(k==='wait-host'){
     m1.textContent=roomCode;$('m2').textContent='ルール：'+need+'つで消える'+(mega?'・メガボム祭り':'')+'。この番号かリンクを友だちに送ってください';
     const u=inviteUrl();$('url').value=u;
@@ -524,6 +543,7 @@ ov.addEventListener('click',e=>{
   else if(k==='join'){roomCode='';screen('join')}
   else if(k==='go')join($('code').value.trim());
   else if(k==='title')toTitle();
+  else if(k==='board')ov.hidden=true;
   else if(k==='m0'||k==='m1'){mega=k==='m1'?1:0;lset('bombfesta-mega',mega);curMR=MR[mega];S=fresh('title');screen('title')}
   else if(/^n[345]$/.test(k)){need=+k[1];lset('bombfesta-need',need);S=fresh('title');screen('title')}
   else if(k==='copy'){
@@ -536,7 +556,7 @@ ov.addEventListener('click',e=>{
   else if(k==='again'){if(!partner){screen('err','あいてとの接続が切れました。');return}again.me=true;send({t:'again'});b.textContent='あいてを待っています';b.disabled=true;checkAgain()}
 });
 ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')join(e.target.value.trim())});
-function toTitle(){parts=[];bgmStop();hangup();gid++;P=CPU=null;mode='solo';document.body.classList.remove('vs');S=fresh('title');screen('title')}
+function toTitle(){lastRes='';opKO=false;parts=[];bgmStop();hangup();gid++;P=CPU=null;mode='solo';document.body.classList.remove('vs');S=fresh('title');screen('title')}
 function fromHash(){
   const h=location.hash.slice(1);
   if(!/^\d{6}$/.test(h))return false;
@@ -587,13 +607,15 @@ function draw(){
     for(const [x,y,c] of cells(S.p))if(y>=1)candy(ctx,x*cs,(y-1)*cs,cs,c,1);
   }
   drawParts();
+  if(S.ko){const m=cs*.12,on=Math.floor(performance.now()/260)%2;ctx.fillStyle=on?'#ff2d2d66':'#ff2d2d2a';ctx.fillRect(2*cs,0,cs,cs);ctx.strokeStyle='#ff2d2d';ctx.lineWidth=Math.max(4,cs*.16);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(2*cs+m,m);ctx.lineTo(3*cs-m,cs-m);ctx.moveTo(3*cs-m,m);ctx.lineTo(2*cs+m,cs-m);ctx.stroke();ctx.lineCap='butt'}
   const ns=Math.round(cs*0.8);
   nc.clearRect(0,0,nx.width,nx.height);
   if(S.ph!=='title'){candy(nc,ns*.1,0,ns,S.n[0][1],1);candy(nc,ns*.1,ns,ns,S.n[0][0],1);
     candy(nc,ns*1.15,ns*.6,ns*.6,S.n[1][1],.8);candy(nc,ns*1.15,ns*1.2,ns*.6,S.n[1][0],.8)}
-  const w=$('warn');if(S.pend>0){w.hidden=false;w.textContent='じゃまだま '+S.pend}else w.hidden=true;
+  const w=$('warn');if(S.pend>0&&S.ph!=='over'){w.hidden=false;w.textContent='じゃまだま '+S.pend}else w.hidden=true;
+  const bo=$('bonus');if(S.ph==='over'&&ov.hidden&&lastRes){bo.hidden=false;bo.textContent='盤面をタップすると結果にもどります'}else if(S.bonus>0&&S.ph!=='over'){bo.hidden=false;bo.textContent='ボーナスタイム '+Math.ceil(S.bonus/1000)+'秒　スコア2倍'}else bo.hidden=true;
   $('sc').textContent=S.sc.toLocaleString();$('bs').textContent=Math.max(S.best,S.sc).toLocaleString();$('mc').textContent=S.mc;
-  $('rl').textContent=S.need+'つ消し'+(S.fever?'\nメガ祭り':'');
+  $('rl').textContent=S.need+'つ消し'+(S.fever?'\nメガ祭り':'')+'\n速さLv'+spdLv(S);
   if(mode==='vs'||mode==='cpu'){
     const o=12;oc.clearRect(0,0,o*C,o*(R-1));
     if(OP){
@@ -601,6 +623,7 @@ function draw(){
       if(Array.isArray(OP.p))for(const [x,y,c] of OP.p)if(y>=1&&c>=0&&c<=M&&c!==G)candy(oc,x*o,(y-1)*o,o,c,1);
       $('opw').textContent=OP.pd>0?'じゃま '+OP.pd:'';
     }
+    if((mode==='cpu'&&CPU&&CPU.ko)||(mode==='vs'&&opKO)){oc.strokeStyle='#ff2d2d';oc.lineWidth=3;oc.beginPath();oc.moveTo(2*o+2,2);oc.lineTo(3*o-2,o-2);oc.moveTo(3*o-2,2);oc.lineTo(2*o+2,o-2);oc.stroke();$('opw').textContent='×で負け'}
   }
 }
 function size(){
@@ -619,7 +642,7 @@ const sizer=new ResizeObserver(size);sizer.observe(wrap);
 
 function stepB(dt){
   if(S.ph==='fall'&&S.p){
-    S.acc+=dt;const iv=Math.max(140,750-Math.floor(S.cnt/24)*50);
+    const lv0=spdLv(S);S.lvT+=dt;if(S.bonus>0)S.bonus=Math.max(0,S.bonus-dt);S.acc+=dt;const iv=spd(S);if(!S.cpu&&spdLv(S)>lv0)showPop('スピードアップ！');
     if(S.acc>=iv){S.acc=0;down()}
   }else if(S.ph==='clear'){S.pt+=dt;if(S.pt>420)clearNow()}
 }
@@ -641,7 +664,7 @@ const act={l:()=>move(-1),r:()=>move(1),rl:()=>rot(-1),rr:()=>rot(1),d:drop};
 document.querySelectorAll('#pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act[b.dataset.a]()}));
 let sx=0,sy=0,st=0,mv=false,dr=false,on=false;
 const fr=$('frame');
-fr.addEventListener('pointerdown',e=>{if(!ov.hidden)return;on=true;sx=e.clientX;sy=e.clientY;st=performance.now();mv=false;dr=false;try{fr.setPointerCapture(e.pointerId)}catch(_){}});
+fr.addEventListener('pointerdown',e=>{if(ov.hidden&&S.ph==='over'&&lastRes){screen(lastRes);return}if(!ov.hidden)return;on=true;sx=e.clientX;sy=e.clientY;st=performance.now();mv=false;dr=false;try{fr.setPointerCapture(e.pointerId)}catch(_){}});
 fr.addEventListener('pointermove',e=>{
   if(!on)return;const dx=e.clientX-sx,dy=e.clientY-sy;
   if(Math.abs(dx)>cs*.75&&Math.abs(dx)>Math.abs(dy)){move(Math.sign(dx));sx=e.clientX;sy=e.clientY;mv=true}
